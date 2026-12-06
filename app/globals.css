@@ -161,3 +161,19 @@ input[type=checkbox]{width:18px;height:18px}
 .heroSearch{background:#fff;box-shadow:0 12px 30px rgba(23,69,79,.14);border:0}
 .tag{background:var(--accent);color:var(--text)}
 .dealButton:hover{background:#0f2f36}
+
+/* From the two design reels: one surprising colour for what you click, and an orbit hero with real deals floating round the headline */
+.hero .wrap{position:relative}
+.orbitCard{display:none}
+@media(min-width:1100px){
+ .orbitCard{display:flex;flex-direction:column;gap:6px;align-items:flex-start;position:absolute;width:200px;padding:14px;border-radius:20px;background:#fff;border:1px solid var(--line);box-shadow:0 14px 32px rgba(23,69,79,.14);text-decoration:none;font-size:13px;line-height:1.35}
+ .orbitCard b{font-weight:600}
+ .o1{left:-10px;top:34px;transform:rotate(-4deg)}
+ .o2{right:-10px;top:8px;transform:rotate(3deg)}
+ .o3{left:20px;bottom:-30px;transform:rotate(3deg)}
+ .o4{right:30px;bottom:-40px;transform:rotate(-3deg)}
+}
+.discount,.tag{background:var(--primary);color:#fff}
+.heroSearch button,.dealButton,.chip.primary{background:var(--accent);color:var(--text);border-color:var(--accent)}
+.heroSearch button:hover,.dealButton:hover,.chip.primary:hover{background:#C98F14;color:var(--text)}
+.nav button,.nav a{font-weight:500}
