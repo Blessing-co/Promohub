@@ -20,6 +20,42 @@ export const SOURCES: Source[] = [
 
 const AGENT = "Mozilla/5.0 (compatible; PromoFinder/1.0)";
 
+// Bound untrusted retailer responses before decoding/parsing them. Content-Length is
+// only an early hint; the streamed byte count is authoritative.
+const MAX_RESPONSE_BYTES = 2_000_000;
+async function readBoundedText(response: Response, limit = MAX_RESPONSE_BYTES): Promise<string> {
+  const declared = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > limit) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error("Retailer response exceeds size limit");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel().catch(() => {});
+        throw new Error("Retailer response exceeds size limit");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+}
+async function readBoundedJson<T>(response: Response): Promise<T> {
+  return JSON.parse(await readBoundedText(response)) as T;
+}
+
 // Returns null when the store blocks us or does not answer. The reason is added to `why`,
 // so that the status list can say what happened instead of just "unavailable".
 async function get(url: string | URL, accept: string, kind: string, why: Set<string>): Promise<Response | null> {
@@ -49,7 +85,7 @@ async function fetchWooCommerce(source: Source, subcategory: string, checkedAt: 
     const response = await get(api, "application/json", "json", why);
     if (!response) return [];
     reached = true;
-    const rows = await response.json().catch(() => []) as WooProduct[];
+    const rows = await readBoundedJson<WooProduct[]>(response).catch(() => []);
     if (!Array.isArray(rows)) return [];
     return rows.flatMap((product): Offer[] => {
       const name = clean(product.name);
@@ -86,8 +122,8 @@ async function fetchShopify(source: Source, subcategory: string, checkedAt: stri
     get(new URL("/meta.json", source.url), "application/json", "json", why)
   ]);
   if (!list) return { offers: [] as Offer[], reached: false };
-  const body = await list.json().catch(() => null) as { products?: ShopifyProduct[] } | null;
-  const shop = meta ? await meta.json().catch(() => null) as { currency?: string } | null : null;
+  const body = await readBoundedJson<{ products?: ShopifyProduct[] }>(list).catch(() => null);
+  const shop = meta ? await readBoundedJson<{ currency?: string }>(meta).catch(() => null) : null;
   const currency = clean(shop?.currency).toUpperCase();
   const rows = Array.isArray(body?.products) ? body.products : [];
   if (!/^[A-Z]{3}$/.test(currency)) return { offers: [] as Offer[], reached: rows.length > 0 };
@@ -132,8 +168,8 @@ async function collectSource(source: Source, subcategory: string, checkedAt: str
       const response = await get(url, "text/html,application/xhtml+xml", "html", why);
       if (!response) return [];
       reached = true;
-      const html = await response.text().catch(() => "");
-      return parsePage(html.slice(0, 2_000_000), source, subcategory, checkedAt);
+      const html = await readBoundedText(response).catch(() => "");
+      return parsePage(html, source, subcategory, checkedAt);
     })
   ]);
   const offers = uniqueByUrl([...woo.offers, ...shopify.offers, ...results.flat()]);
@@ -147,9 +183,16 @@ async function collectSource(source: Source, subcategory: string, checkedAt: str
 
 export async function collectCategory(subcategory: string, country: string) {
   const checkedAt = new Date().toISOString();
-  const results = await Promise.all(SOURCES.filter(s => s.country === country)
-    .map(source => collectSource(source, subcategory, checkedAt).catch(() =>
-      ({ source: source.name, status: "blocked_or_unavailable" as const, count: 0, offers: [] as Offer[], note: "unexpected error" }))));
+  const selected = SOURCES.filter(s => s.country === country);
+  const results: Awaited<ReturnType<typeof collectSource>>[] = [];
+  // Bound simultaneous source fan-out so a cache miss cannot start every retailer
+  // crawl at once. Keep the per-source parser and source status behaviour unchanged.
+  for (let i = 0; i < selected.length; i += 3) {
+    const batch = await Promise.all(selected.slice(i, i + 3).map(source =>
+      collectSource(source, subcategory, checkedAt).catch(() =>
+        ({ source: source.name, status: "blocked_or_unavailable" as const, count: 0, offers: [] as Offer[], note: "unexpected error" }))));
+    results.push(...batch);
+  }
   return {
     category: subcategory, country, checkedAt, offers: results.flatMap(r => r.offers),
     sources: results.map(({ source, status, count, note }): SourceResult => ({ source, status, count, ...(note ? { note } : {}) }))
