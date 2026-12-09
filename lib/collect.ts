@@ -23,7 +23,7 @@ const AGENT = "Mozilla/5.0 (compatible; PromoFinder/1.0)";
 // Bound untrusted retailer responses before decoding/parsing them. Content-Length is
 // only an early hint; the streamed byte count is authoritative.
 const MAX_RESPONSE_BYTES = 2_000_000;
-async function readBoundedText(response: Response, limit = MAX_RESPONSE_BYTES): Promise<string> {
+export async function readBoundedText(response: Response, limit = MAX_RESPONSE_BYTES): Promise<string> {
   const declared = Number(response.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > limit) {
     await response.body?.cancel().catch(() => {});
