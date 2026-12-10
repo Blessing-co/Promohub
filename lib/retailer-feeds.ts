@@ -1,5 +1,6 @@
 import { CATEGORIES } from "./categories";
-import { brandFrom, clean, matchesCategory, uniqueByUrl, type Source } from "./parse";
+import { brandFrom, clean, uniqueByUrl, type Source } from "./parse";
+import { matchesCategory } from "./categories";
 import type { Offer } from "./types";
 
 type FeedSource = Source & {
