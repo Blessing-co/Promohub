@@ -71,22 +71,22 @@ security definer
 set search_path = ''
 as $$
 declare
-  stored_secret text;
-  offer_row jsonb;
-  source_row jsonb;
+  v_stored_secret text;
+  v_offer_row jsonb;
+  v_source_row jsonb;
   v_canonical_key text;
-  product_id uuid;
-  offer_id bigint;
-  current_price numeric(14,2);
-  old_price numeric(14,2);
-  offer_currency text;
+  v_product_id uuid;
+  v_offer_id bigint;
+  v_current_price numeric(14,2);
+  v_old_price numeric(14,2);
+  v_offer_currency text;
 begin
-  select decrypted_secret into stored_secret
+  select decrypted_secret into v_stored_secret
   from vault.decrypted_secrets
   where name = 'pf_refresh_secret'
   limit 1;
 
-  if stored_secret is null or p_secret is distinct from stored_secret then
+  if v_stored_secret is null or p_secret is distinct from v_stored_secret then
     raise exception 'unauthorized';
   end if;
 
@@ -111,37 +111,37 @@ begin
 
   -- Only age out old offers from retailers that responded successfully.
   -- A temporary block or timeout must not erase a previously collected offer.
-  for source_row in
+  for v_source_row in
     select value
     from jsonb_array_elements(coalesce(p_sources, '[]'::jsonb))
   loop
-    if source_row->>'status' in ('collected', 'no_matching_public_promotions') then
+    if v_source_row->>'status' in ('collected', 'no_matching_public_promotions') then
       update public.pf_offers
       set is_active = false, updated_at = now()
-      where source_name = source_row->>'source'
+      where source_name = v_source_row->>'source'
         and country = 'Ghana'
         and subcategory = p_subcategory
         and last_seen_at < coalesce(p_checked_at, now()) - interval '24 hours';
     end if;
   end loop;
 
-  for offer_row in
+  for v_offer_row in
     select value
     from jsonb_array_elements(coalesce(p_offers, '[]'::jsonb))
   loop
-    current_price := nullif(offer_row->>'newPrice', '')::numeric;
-    old_price := nullif(offer_row->>'oldPrice', '')::numeric;
-    offer_currency := coalesce(nullif(offer_row->>'currency', ''), 'GHS');
+    v_current_price := nullif(v_offer_row->>'newPrice', '')::numeric;
+    v_old_price := nullif(v_offer_row->>'oldPrice', '')::numeric;
+    v_offer_currency := coalesce(nullif(v_offer_row->>'currency', ''), 'GHS');
 
-    if current_price is null or old_price is null or current_price <= 0 or old_price <= current_price
-       or nullif(offer_row->>'url', '') is null
-       or nullif(offer_row->>'name', '') is null
-       or nullif(offer_row->>'merchant', '') is null then
+    if v_current_price is null or v_old_price is null or v_current_price <= 0 or v_old_price <= v_current_price
+       or nullif(v_offer_row->>'url', '') is null
+       or nullif(v_offer_row->>'name', '') is null
+       or nullif(v_offer_row->>'merchant', '') is null then
       continue;
     end if;
 
     v_canonical_key := trim(both '-' from lower(regexp_replace(
-      coalesce(offer_row->>'brand', '') || ' ' || coalesce(offer_row->>'name', ''),
+      coalesce(v_offer_row->>'brand', '') || ' ' || coalesce(v_offer_row->>'name', ''),
       '[^a-z0-9]+', '-', 'g'
     )));
     if v_canonical_key = '' then
@@ -151,15 +151,15 @@ begin
     insert into public.pf_products (canonical_key, title, brand, country)
     values (
       v_canonical_key,
-      offer_row->>'name',
-      nullif(offer_row->>'brand', ''),
+      v_offer_row->>'name',
+      nullif(v_offer_row->>'brand', ''),
       'Ghana'
     )
     on conflict on constraint pf_products_canonical_key_key do update
       set title = excluded.title,
           brand = coalesce(excluded.brand, public.pf_products.brand),
           updated_at = now()
-    returning id into product_id;
+    returning id into v_product_id;
 
     insert into public.pf_offers (
       product_id, source_name, source_offer_id, country, subcategory,
@@ -167,22 +167,22 @@ begin
       currency, discount_pct, checked_at, last_seen_at, is_active, raw
     )
     values (
-      product_id,
-      offer_row->>'merchant',
-      coalesce(offer_row->>'id', offer_row->>'url'),
+      v_product_id,
+      v_offer_row->>'merchant',
+      coalesce(v_offer_row->>'id', v_offer_row->>'url'),
       'Ghana',
       p_subcategory,
-      offer_row->>'name',
-      offer_row->>'url',
-      nullif(offer_row->>'image', ''),
-      current_price,
-      old_price,
-      offer_currency,
-      greatest(0, least(100, coalesce(nullif(offer_row->>'discount', '')::integer, 0))),
+      v_offer_row->>'name',
+      v_offer_row->>'url',
+      nullif(v_offer_row->>'image', ''),
+      v_current_price,
+      v_old_price,
+      v_offer_currency,
+      greatest(0, least(100, coalesce(nullif(v_offer_row->>'discount', '')::integer, 0))),
       coalesce(p_checked_at, now()),
       coalesce(p_checked_at, now()),
       true,
-      offer_row
+      v_offer_row
     )
     on conflict on constraint pf_offers_source_url_category_key do update
       set product_id = excluded.product_id,
@@ -198,13 +198,13 @@ begin
           is_active = true,
           raw = excluded.raw,
           updated_at = now()
-    returning id into offer_id;
+    returning id into v_offer_id;
 
     insert into public.pf_offer_price_history (
       offer_id, current_price, old_price, currency, observed_at
     )
     values (
-      offer_id, current_price, old_price, offer_currency, coalesce(p_checked_at, now())
+      v_offer_id, v_current_price, v_old_price, v_offer_currency, coalesce(p_checked_at, now())
     )
     on conflict on constraint pf_offer_price_history_observation_key do nothing;
   end loop;
