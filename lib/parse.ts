@@ -102,17 +102,30 @@ function imageFrom(node: any, base: string): string {
   return "";
 }
 
+function bestSrcsetUrl(srcset: string): string {
+  const candidates = srcset.split(",").map(part => {
+    const [url, descriptor = ""] = part.trim().split(/\s+/);
+    const match = descriptor.match(/^(\d+(?:\.\d+)?)(w|x)$/i);
+    const score = match ? Number(match[1]) * (match[2].toLowerCase() === "x" ? 100_000 : 1) : 0;
+    return { url, score };
+  }).filter(candidate => candidate.url);
+  return candidates.sort((a, b) => b.score - a.score)[0]?.url || "";
+}
+
 function cardImage(card: cheerio.Cheerio<any>, base: string): string {
   const image = card.find("img").first();
   const source = card.find("picture source[srcset], source[srcset]").first();
   const candidates = [
     image.attr("data-src"), image.attr("data-lazy-src"), image.attr("data-original"),
-    image.attr("data-echo"), image.attr("data-image"), image.attr("data-srcset"),
-    source.attr("srcset"), image.attr("srcset"), image.attr("src")
+    image.attr("data-echo"), image.attr("data-image"),
+    image.attr("data-srcset") ? bestSrcsetUrl(image.attr("data-srcset")!) : "",
+    source.attr("srcset") ? bestSrcsetUrl(source.attr("srcset")!) : "",
+    image.attr("srcset") ? bestSrcsetUrl(image.attr("srcset")!) : "",
+    image.attr("src")
   ];
   for (const raw of candidates) {
     if (!raw) continue;
-    const value = raw.split(",").map(part => part.trim().split(/\s+/)[0]).filter(Boolean).pop() || "";
+    const value = raw.trim();
     const safe = safeUrl(value, base);
     if (safe && !/^(?:data:|blob:)/i.test(value) && !/placeholder|spacer|blank\.gif/i.test(value)) return safe;
   }
