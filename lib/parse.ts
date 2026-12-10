@@ -112,9 +112,9 @@ function cardImage(card: cheerio.Cheerio<any>, base: string): string {
   ];
   for (const raw of candidates) {
     if (!raw) continue;
-    const value = raw.split(",").map(part => part.trim().split(/\\s+/)[0]).filter(Boolean).pop() || "";
+    const value = raw.split(",").map(part => part.trim().split(/\s+/)[0]).filter(Boolean).pop() || "";
     const safe = safeUrl(value, base);
-    if (safe && !/^(?:data:|blob:)/i.test(value) && !/placeholder|spacer|blank\\.gif/i.test(value)) return safe;
+    if (safe && !/^(?:data:|blob:)/i.test(value) && !/placeholder|spacer|blank\.gif/i.test(value)) return safe;
   }
   return "";
 }
