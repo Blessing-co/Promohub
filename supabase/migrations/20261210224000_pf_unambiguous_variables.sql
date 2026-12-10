@@ -135,13 +135,13 @@ begin
 
     if v_current_price is null or v_old_price is null or v_current_price <= 0 or v_old_price <= v_current_price
        or nullif(v_offer_row->>'url', '') is null
-       or nullif(v_v_offer_row->>'name', '') is null
+       or nullif(v_offer_row->>'name', '') is null
        or nullif(v_offer_row->>'merchant', '') is null then
       continue;
     end if;
 
     v_canonical_key := trim(both '-' from lower(regexp_replace(
-      coalesce(v_offer_row->>'brand', '') || ' ' || coalesce(v_v_offer_row->>'name', ''),
+      coalesce(v_offer_row->>'brand', '') || ' ' || coalesce(v_offer_row->>'name', ''),
       '[^a-z0-9]+', '-', 'g'
     )));
     if v_canonical_key = '' then
