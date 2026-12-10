@@ -126,7 +126,7 @@ export default function Home(){
     <select aria-label="Store" value={store} onChange={e=>setStore(e.target.value)}><option value="">All stores</option>{stores.map(s=><option key={s}>{s}</option>)}</select>
     <select aria-label="Sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="price">Lowest price</option><option value="high">Highest price</option><option value="discount">Biggest discount</option></select>
    </div>
-   {data&&<p className="sourceSummary"><span className="live"/>{refreshing?"Refreshing offers in the background · ":"Updated "}{ago(data.checkedAt)} · {new Date(data.checkedAt).toLocaleString()}</p>}
+   {data?.checkedAt&&<p className="sourceSummary"><span className="live"/>{data.refreshing||refreshing?"Refreshing catalogue in the background · ":"Updated "}{ago(data.checkedAt)} · {new Date(data.checkedAt).toLocaleString()}</p>}
 
    {drops.length>0&&<section className="drops"><h3>Biggest discounts in {subcategory.toLowerCase()}</h3><div className="dropGrid">{drops.map(({p,o})=><a className="drop" key={p.key} href={o.url} target="_blank" rel="noreferrer"><span className="discount">{o.discount}% off</span><b>{p.name}</b><span className="dropPrice">{money(o.newPrice,o.currency)}{o.oldPrice&&<del>{money(o.oldPrice,o.currency)}</del>}</span><small>{o.merchant} ↗</small></a>)}</div></section>}
 
