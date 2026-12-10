@@ -31,7 +31,7 @@ test("extracts product images from JSON-LD image arrays", () => {
   const source = { name: "Retailer", url: "https://shop.example/", country: "Ghana" };
   const html = `
     <script type="application/ld+json">
-      {"@type":"Product","name":"Samsung Galaxy A16","image":["/images/a16.webp"],
+      {"@type":"Product","name":"Samsung Galaxy A16 discount","image":["/images/a16.webp"],
        "offers":{"price":"1450","priceCurrency":"GHS","url":"/samsung-a16"}}
     </script>`;
   const offers = parsePage(html, source, "Smartphones", checkedAt);
