@@ -65,9 +65,13 @@ export function readPrices(cardHtml: string): { current: Price; oldPrice: number
     }
     if (current) break;
   }
-  current = current || priceFrom(withoutOld.root().text());
+  const pageText = withoutOld.root().text();
+  const listedPrices = [...pageText.matchAll(/(?:GH₵|GHS|GH¢|₵)\\s*[0-9][0-9,]*(?:\\.[0-9]{1,2})?/gi)]
+    .map(match => priceFrom(match[0])).filter((price): price is Price => price !== null);
+  current = current || listedPrices[0] || priceFrom(pageText);
+  const inferredPrevious = previous || (listedPrices.length > 1 ? listedPrices.slice(1).find(price => current && price.currency === current.currency && price.value > current.value) : null);
   if (!current || current.value <= 0) return null;
-  const oldPrice = previous && previous.currency === current.currency && previous.value > current.value ? previous.value : null;
+  const oldPrice = inferredPrevious && inferredPrevious.currency === current.currency && inferredPrevious.value > current.value ? inferredPrevious.value : null;
   return { current, oldPrice };
 }
 
@@ -114,9 +118,9 @@ export function parsePage(html: string, source: Source, subcategory: string, che
     } catch { /* Skip malformed structured data. */ }
   });
 
-  $("li.product,.product-item,.product-card,.product,[data-product-id],article,[data-qa*=product]").each((_, element) => {
+  $("li.product,.product-item,.product-card,.product,.prd,.itm,[data-product-id],article,[data-qa*=product],.b-list-advert__item,.b-advert-list-item,a[href*=\".html\"]").each((_, element) => {
     const card = $(element);
-    const name = clean(card.find("h2,h3,h4,.product-name,.product-title,.product-card-title,.product-card__title,.pname,[class*=name],[data-qa*=name]").first().text() || card.find("a").first().attr("title") || card.find("a").first().text());
+    const name = clean(card.find("h2,h3,h4,.product-name,.product-title,.product-card-title,.product-card__title,.pname,.name,.qa-advert-title,.b-advert-title-inner,[class*=name],[data-qa*=name]").first().text() || card.find("a").first().attr("title") || card.attr("title") || card.find("img").first().attr("alt") || (card.is("a") ? card.text() : ""));
     if (!name) return;
     const prices = readPrices($.html(element));
     const url = safeUrl(card.is("a") ? card.attr("href") : card.find("a[href]").first().attr("href"), source.url);
