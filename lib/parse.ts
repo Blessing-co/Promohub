@@ -88,8 +88,9 @@ function productNodes(value: any): any[] {
 }
 
 function imageFrom(node: any, base: string): string {
+  const imageValues = Array.isArray(node?.image) ? node.image : [node?.image];
   const candidates: unknown[] = [
-    node?.image?.url, ...(Array.isArray(node?.image) ? node.image : []), node?.image,
+    ...imageValues.flatMap((value: any) => [value?.url, value?.contentUrl, value]),
     node?.thumbnail, node?.thumbnailUrl, node?.images?.[0]?.url,
     node?.images?.[0]?.src, node?.images?.[0]
   ];
