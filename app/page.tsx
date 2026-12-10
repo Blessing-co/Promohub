@@ -5,7 +5,7 @@ import type { Product } from "@/lib/catalogue";
 import type { Offer, SourceResult } from "@/lib/types";
 import ProductImage from "./ProductImage";
 
-type Data = { offers: Offer[]; sources: SourceResult[]; checkedAt: string };
+type Data = { offers: Offer[]; sources: SourceResult[]; checkedAt: string | null; refreshing?: boolean };
 type Saved = { key: string; name: string; price: number; currency: string; merchant: string; url: string };
 const categories = [
  {name:"Appliances",subs:["Fridges","Freezers","Televisions","Washing machines","Air conditioners","Cookers"]},
@@ -61,6 +61,12 @@ export default function Home(){
   if(!ready) return;
   try { localStorage.setItem("pf-saved",JSON.stringify(saved)); } catch {}
  },[saved,ready]);
+
+ useEffect(()=>{
+  if(!data?.refreshing) return;
+  const timer=setTimeout(()=>setAttempt(n=>n+1),8000);
+  return ()=>clearTimeout(timer);
+ },[data?.refreshing,subcategory]);
 
  useEffect(()=>{
   const controller=new AbortController();
@@ -135,7 +141,7 @@ export default function Home(){
     </tbody></table></div></div>}
 
    {loading?<><p className="muted" role="status">Checking public retailer pages…</p><div className="productGrid" aria-busy="true">{[0,1,2].map(i=><div className="product skeleton" key={i} aria-hidden="true"><div className="skelVisual"/><div className="skelLine"/><div className="skelLine short"/></div>)}</div></>
-   :shown.length===0?<div className="empty"><h3>{failed?"Could not load promotions":"No matching promotions"}</h3><p>{failed?"Please try again.":"We only show offers actually collected from retailer pages."}</p>{failed?<button className="chip primary" onClick={()=>setAttempt(n=>n+1)}>Try again</button>:(brand||store||query)&&<button className="chip primary" onClick={()=>{setBrand("");setStore("");setQuery("");}}>Clear filters</button>}</div>
+   :shown.length===0?<div className="empty"><h3>{failed?"Could not load promotions":data?.refreshing?"Preparing the catalogue":"No matching promotions"}</h3><p>{failed?"Please try again.":data?.refreshing?"The first snapshot is being collected. This page will check again automatically.":"We only show offers actually collected from retailer pages."}</p>{failed?<button className="chip primary" onClick={()=>setAttempt(n=>n+1)}>Try again</button>:(brand||store||query)&&<button className="chip primary" onClick={()=>{setBrand("");setStore("");setQuery("");}}>Clear filters</button>}</div>
    :<div className="productGrid">{shown.map(p=>{
      const versions=catalogue.filter(v=>v.key!==p.key&&p.brand!=="Unspecified"&&v.brand===p.brand);
      const isOpen=open===p.key;
