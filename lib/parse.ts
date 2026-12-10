@@ -66,7 +66,7 @@ export function readPrices(cardHtml: string): { current: Price; oldPrice: number
     if (current) break;
   }
   const pageText = withoutOld.root().text();
-  const listedPrices = [...pageText.matchAll(/(?:GH₵|GHS|GH¢|₵)\\s*[0-9][0-9,]*(?:\\.[0-9]{1,2})?/gi)]
+  const listedPrices = [...pageText.matchAll(/(?:GH₵|GHS|GH¢|₵)\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?/gi)]
     .map(match => priceFrom(match[0])).filter((price): price is Price => price !== null);
   current = current || listedPrices[0] || priceFrom(pageText);
   const inferredPrevious = previous || (listedPrices.length > 1 ? listedPrices.slice(1).find(price => current && price.currency === current.currency && price.value > current.value) : null);
@@ -83,7 +83,7 @@ export const uniqueByUrl = (offers: Offer[]) =>
 function productNodes(value: any): any[] {
   if (!value || typeof value !== "object") return [];
   if (Array.isArray(value)) return value.flatMap(productNodes);
-  const own = String(value["@type"] || "").toLowerCase().split(/\\s+/).includes("product") ? [value] : [];
+  const own = String(value["@type"] || "").toLowerCase().split(/\s+/).includes("product") ? [value] : [];
   return own.concat(Object.values(value).flatMap(productNodes));
 }
 
