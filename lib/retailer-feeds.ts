@@ -219,7 +219,7 @@ export async function collectRetailerFeed(
   checkedAt: string
 ) {
   if (!source.enabled || !source.adapter) {
-    return { offers: [] as Offer[], status: "not_integrated" as const };
+    return { offers: [] as Offer[], status: "not_integrated" as const, note: undefined as string | undefined };
   }
   if (source.adapter === "woocommerce") {
     return collectWooCommerce(source, subcategory, checkedAt);
