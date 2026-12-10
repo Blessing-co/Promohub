@@ -4,7 +4,7 @@ import { readCatalogueSnapshot, supabaseRpc, refreshAndStoreCatalogue } from "@/
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
-const FRESH_FOR_MS = 15 * 60 * 1000;
+const FRESH_FOR_MS = 6 * 60 * 60 * 1000;
 
 export async function GET(request: NextRequest) {
   const subcategory = request.nextUrl.searchParams.get("subcategory") || "Fridges";
