@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { buildCatalogue } from "@/lib/catalogue";
 import type { Product } from "@/lib/catalogue";
 import type { Offer, SourceResult } from "@/lib/types";
+import ProductImage from "./ProductImage";
 
 type Data = { offers: Offer[]; sources: SourceResult[]; checkedAt: string };
 type Saved = { key: string; name: string; price: number; currency: string; merchant: string; url: string };
@@ -50,6 +51,7 @@ export default function Home(){
  const [ready,setReady]=useState(false);
  const [showSaved,setShowSaved]=useState(false);
  const [attempt,setAttempt]=useState(0);
+ const [refreshing,setRefreshing]=useState(false);
 
  useEffect(()=>{
   try { const raw=localStorage.getItem("pf-saved"); if(raw) setSaved(cleanSaved(JSON.parse(raw))); } catch {}
@@ -62,11 +64,19 @@ export default function Home(){
 
  useEffect(()=>{
   const controller=new AbortController();
-  setData(null);setFailed(false);setBrand("");setStore("");setOpen("");setPicked([]);
+  const cacheKey="pf-cache:"+subcategory;
+  let hasCached=false;
+  try {
+   const raw=sessionStorage.getItem(cacheKey);
+   if(raw){const parsed=JSON.parse(raw) as Data;if(Array.isArray(parsed.offers)&&Array.isArray(parsed.sources)){setData(parsed);hasCached=true;}}
+  } catch {}
+  if(!hasCached)setData(null);
+  setFailed(false);setRefreshing(true);setBrand("");setStore("");setOpen("");setPicked([]);
   fetch("/api/offers?subcategory="+encodeURIComponent(subcategory),{signal:controller.signal})
-   .then(r=>{if(!r.ok)throw new Error();return r.json();})
-   .then(setData)
-   .catch(()=>{if(!controller.signal.aborted)setFailed(true);});
+   .then(r=>{if(!r.ok)throw new Error();return r.json() as Promise<Data>;})
+   .then(next=>{setData(next);try{sessionStorage.setItem(cacheKey,JSON.stringify(next));}catch{}})
+   .catch(()=>{if(!controller.signal.aborted&&!hasCached)setFailed(true);})
+   .finally(()=>{if(!controller.signal.aborted)setRefreshing(false);});
   return ()=>controller.abort();
  },[subcategory,attempt]);
 
@@ -110,7 +120,7 @@ export default function Home(){
     <select aria-label="Store" value={store} onChange={e=>setStore(e.target.value)}><option value="">All stores</option>{stores.map(s=><option key={s}>{s}</option>)}</select>
     <select aria-label="Sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="price">Lowest price</option><option value="high">Highest price</option><option value="discount">Biggest discount</option></select>
    </div>
-   {data&&<p className="sourceSummary"><span className="live"/>Updated {ago(data.checkedAt)} · {new Date(data.checkedAt).toLocaleString()}</p>}
+   {data&&<p className="sourceSummary"><span className="live"/>{refreshing?"Refreshing offers in the background · ":"Updated "}{ago(data.checkedAt)} · {new Date(data.checkedAt).toLocaleString()}</p>}
 
    {drops.length>0&&<section className="drops"><h3>Biggest discounts in {subcategory.toLowerCase()}</h3><div className="dropGrid">{drops.map(({p,o})=><a className="drop" key={p.key} href={o.url} target="_blank" rel="noreferrer"><span className="discount">{o.discount}% off</span><b>{p.name}</b><span className="dropPrice">{money(o.newPrice,o.currency)}{o.oldPrice&&<del>{money(o.oldPrice,o.currency)}</del>}</span><small>{o.merchant} ↗</small></a>)}</div></section>}
 
@@ -132,7 +142,7 @@ export default function Home(){
      const best=p.offers[0];
      const save=best.oldPrice&&best.oldPrice>best.newPrice?best.oldPrice-best.newPrice:0;
      return <article className="product" key={p.key}>
-      <div className="productVisual">{p.image?<img src={p.image} alt={p.name} loading="lazy" decoding="async"/>:<svg className="productIcon" viewBox="0 0 24 24" width="56" height="56" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/></svg>}
+      <div className="productVisual"><ProductImage src={p.image} alt={p.name}/>
        {p.stores>1&&<span className="tag">{p.stores} stores</span>}
        <button className="saveBtn" aria-pressed={isSaved(p.key)} aria-label={isSaved(p.key)?"Remove "+p.name+" from saved":"Save "+p.name} onClick={()=>toggleSave(p)}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 21s-7-4.4-9.3-9C1.2 8.6 3.3 5 6.8 5c2 0 3.5 1.1 5.2 3 1.7-1.9 3.2-3 5.2-3 3.5 0 5.6 3.6 4.1 7C19 16.6 12 21 12 21z" fill={isSaved(p.key)?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg></button>
       </div>

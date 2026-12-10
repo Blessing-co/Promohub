@@ -65,9 +65,13 @@ export function readPrices(cardHtml: string): { current: Price; oldPrice: number
     }
     if (current) break;
   }
-  current = current || priceFrom(withoutOld.root().text());
+  const pageText = withoutOld.root().text();
+  const listedPrices = [...pageText.matchAll(/(?:GH₵|GHS|GH¢|₵)\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?/gi)]
+    .map(match => priceFrom(match[0])).filter((price): price is Price => price !== null);
+  current = current || listedPrices[0] || priceFrom(pageText);
+  const inferredPrevious = previous || (listedPrices.length > 1 ? listedPrices.slice(1).find(price => current && price.currency === current.currency && price.value > current.value) : null);
   if (!current || current.value <= 0) return null;
-  const oldPrice = previous && previous.currency === current.currency && previous.value > current.value ? previous.value : null;
+  const oldPrice = inferredPrevious && inferredPrevious.currency === current.currency && inferredPrevious.value > current.value ? inferredPrevious.value : null;
   return { current, oldPrice };
 }
 
@@ -79,8 +83,40 @@ export const uniqueByUrl = (offers: Offer[]) =>
 function productNodes(value: any): any[] {
   if (!value || typeof value !== "object") return [];
   if (Array.isArray(value)) return value.flatMap(productNodes);
-  const own = String(value["@type"] || "").toLowerCase() === "product" ? [value] : [];
+  const own = String(value["@type"] || "").toLowerCase().split(/\s+/).includes("product") ? [value] : [];
   return own.concat(Object.values(value).flatMap(productNodes));
+}
+
+function imageFrom(node: any, base: string): string {
+  const imageValues = Array.isArray(node?.image) ? node.image : [node?.image];
+  const candidates: unknown[] = [
+    ...imageValues.flatMap((value: any) => [value?.url, value?.contentUrl, value]),
+    node?.thumbnail, node?.thumbnailUrl, node?.images?.[0]?.url,
+    node?.images?.[0]?.src, node?.images?.[0]
+  ];
+  for (const candidate of candidates) {
+    const value = typeof candidate === "string" ? candidate : "";
+    const safe = safeUrl(value, base);
+    if (safe && !/^(?:data:|blob:)/i.test(value)) return safe;
+  }
+  return "";
+}
+
+function cardImage(card: cheerio.Cheerio<any>, base: string): string {
+  const image = card.find("img").first();
+  const source = card.find("picture source[srcset], source[srcset]").first();
+  const candidates = [
+    image.attr("data-src"), image.attr("data-lazy-src"), image.attr("data-original"),
+    image.attr("data-echo"), image.attr("data-image"), image.attr("data-srcset"),
+    source.attr("srcset"), image.attr("srcset"), image.attr("src")
+  ];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const value = raw.split(",").map(part => part.trim().split(/\\s+/)[0]).filter(Boolean).pop() || "";
+    const safe = safeUrl(value, base);
+    if (safe && !/^(?:data:|blob:)/i.test(value) && !/placeholder|spacer|blank\\.gif/i.test(value)) return safe;
+  }
+  return "";
 }
 
 export function parsePage(html: string, source: Source, subcategory: string, checkedAt: string): Offer[] {
@@ -99,7 +135,7 @@ export function parsePage(html: string, source: Source, subcategory: string, che
         const now = Number(data?.price ?? data?.lowPrice ?? product.price);
         const listed = Number(data?.priceSpecification?.price ?? product.priceSpecification?.price);
         const oldPrice = Number.isFinite(listed) && listed > now ? listed : null;
-        const image = Array.isArray(product.image) ? product.image[0] : product.image;
+        const image = imageFrom(product, source.url);
         const url = safeUrl(product.url || data?.url, source.url);
         const currency = clean(data?.priceCurrency).toUpperCase();
         if (!name || !Number.isFinite(now) || !/^[A-Z]{3}$/.test(currency)) continue;
@@ -107,26 +143,26 @@ export function parsePage(html: string, source: Source, subcategory: string, che
           id: source.name + "|" + url, name, brand: clean(product.brand?.name || product.brand) || brandFrom(name),
           merchant: source.name, country: source.country, oldPrice, newPrice: now, currency,
           discount: discountOf(oldPrice, now),
-          image: safeUrl(typeof image === "string" ? image : image?.url, source.url),
+          image,
           url, checkedAt, sourceStatus: "Public structured product data"
         }, name);
       }
     } catch { /* Skip malformed structured data. */ }
   });
 
-  $("li.product,.product-item,.product-card,.product,[data-product-id],article,[data-qa*=product]").each((_, element) => {
+  $("li.product,.product-item,.product-card,.product,.prd,.itm,[data-product-id],article,[data-qa*=product],.b-list-advert__item,.b-advert-list-item,a[href*=\".html\"]").each((_, element) => {
     const card = $(element);
-    const name = clean(card.find("h2,h3,h4,.product-name,.product-title,.product-card-title,.product-card__title,.pname,[class*=name],[data-qa*=name]").first().text() || card.find("a").first().attr("title") || card.find("a").first().text());
+    const name = clean(card.find("h2,h3,h4,.product-name,.product-title,.product-card-title,.product-card__title,.pname,.name,.qa-advert-title,.b-advert-title-inner,[class*=name],[data-qa*=name]").first().text() || card.find("a").first().attr("title") || card.attr("title") || card.find("img").first().attr("alt") || (card.is("a") ? card.text() : ""));
     if (!name) return;
     const prices = readPrices($.html(element));
     const url = safeUrl(card.is("a") ? card.attr("href") : card.find("a[href]").first().attr("href"), source.url);
     if (!prices || !url) return;
-    const img = card.find("img").first();
+    const image = cardImage(card, source.url);
     add({
       id: source.name + "|" + url, name, brand: brandFrom(name), merchant: source.name, country: source.country,
       oldPrice: prices.oldPrice, newPrice: prices.current.value, currency: prices.current.currency,
       discount: discountOf(prices.oldPrice, prices.current.value),
-      image: safeUrl(img.attr("data-src") || img.attr("data-lazy-src") || img.attr("src"), source.url),
+      image,
       url, checkedAt, sourceStatus: "Public retailer product listing"
     }, ($.html(element) || "").replace(/<[^>]*>/g, " "));  // spaces keep neighbouring words apart
   });

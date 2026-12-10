@@ -6,13 +6,13 @@ import { collectCategory } from "@/lib/collect";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-// One collection per category every 30 minutes, shared by all visitors.
+// One collection snapshot per category every 15 minutes, shared by all visitors.
 // If every store failed, throw so that the empty result is not cached.
 const cached = unstable_cache(async (subcategory: string, country: string) => {
   const data = await collectCategory(subcategory, country);
   if (data.sources.every(s => s.status === "blocked_or_unavailable")) throw new Error("All stores unavailable");
   return data;
-}, ["offers-v3"], { revalidate: 1800 });
+}, ["offers-v5"], { revalidate: 900 });
 
 export async function GET(request: NextRequest) {
   const subcategory = request.nextUrl.searchParams.get("subcategory") || "Fridges";
