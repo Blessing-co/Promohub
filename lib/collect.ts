@@ -4,6 +4,7 @@ import type { Offer, SourceResult } from "./types";
 
 export const SOURCES: Source[] = [
   { name: "Jumia Ghana", url: "https://www.jumia.com.gh/", country: "Ghana" },
+  { name: "Jiji Ghana", url: "https://jiji.com.gh/", country: "Ghana" },
   { name: "Melcom", url: "https://melcom.com/", country: "Ghana" },
   { name: "Mehia", url: "https://mehia.com.gh/", country: "Ghana" },
   { name: "Baahe", url: "https://baahe.org/", country: "Ghana" },
@@ -118,10 +119,25 @@ async function collectSource(source: Source, subcategory: string, checkedAt: str
       ["/search", { q: keyword, type: "product" }]
     ];
     if (source.name === "Jumia Ghana") paths.push(["/catalog/", { q: keyword }]);
+    if (source.name === "Jiji Ghana") {
+      const jijiPath = /fridge|freezer|cooker|kitchenware|microwave|blender|kettle/i.test(subcategory)
+        ? "/kitchen-appliances"
+        : /phone|smartphone|feature phone|phone accessories/i.test(subcategory) ? "/mobile-phones"
+        : /tablet/i.test(subcategory) ? "/tablets"
+        : /television|monitor|computer|laptop/i.test(subcategory) ? "/electronics"
+        : "/home-garden";
+      paths.push([jijiPath, { query: keyword }]);
+    }
     for (const [path, params] of paths) {
       const url = new URL(path, source.url);
       url.search = new URLSearchParams(params).toString();
       pages.push(url);
+    }
+  }
+  if (source.name === "Jumia Ghana") {
+    pages.push(new URL("/flash-sales/", source.url), new URL("/mlp-mega-discount-deals/", source.url));
+    if (/fridge|freezer|cooker|kitchenware|microwave|blender|kettle|washing|air conditioner/i.test(subcategory)) {
+      pages.push(new URL("/mlp-home-appliances/", source.url), new URL("/mlp-official-stores-h-home-appliances-deals/", source.url));
     }
   }
   let reached = false;
