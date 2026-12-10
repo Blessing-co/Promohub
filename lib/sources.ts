@@ -14,7 +14,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "CompuGhana", url: "https://compughana.com/", country: "Ghana",
-    adapter: "shopify", enabled: true, currency: "GHS", maxPages: 1,
+    adapter: "shopify", enabled: true, currency: "GHS", maxPages: 2,
     collections: {
       "Fridges": ["fridges-1", "refrigerators-1"],
       "Freezers": ["fridges-1"],
@@ -27,7 +27,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "Telefonika", url: "https://telefonika.com/", country: "Ghana",
-    adapter: "shopify", enabled: true, currency: "GHS", maxPages: 2,
+    adapter: "shopify", enabled: true, currency: "GHS", maxPages: 8,
     defaultCollections: ["special-discounts"]
   },
   {
