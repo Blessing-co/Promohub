@@ -161,7 +161,7 @@ export default function Home(){
       </div>
      </article>;})}</div>}
 
-   {data&&<section className="sourceList"><h3>Retailer collection status</h3>{data.sources.map(s=><div className="sourceRow" key={s.source}><span>{s.source}</span><span>{s.status==="collected"?"Collected "+s.count+" offers":s.status==="blocked_or_unavailable"?"Blocked or unavailable"+(s.note?" ("+s.note+")":""):"Reached the store, no matching promotions"}</span></div>)}</section>}
+   {data&&<section className="sourceList"><h3>Retailer collection status</h3>{data.sources.map(s=><div className="sourceRow" key={s.source}><span>{s.source}</span><span>{s.status==="collected"?"Collected "+s.count+" offers":s.status==="blocked_or_unavailable"?"Blocked or unavailable"+(s.note?" ("+s.note+")":""):s.status==="not_integrated"?"Integration pending":s.status==="not_configured_for_category"?"No category feed configured":"No matching promotions found"}</span></div>)}</section>}
   <section className="how" id="how"><div className="eyebrow">Simple and transparent</div><h2>One place to discover. The seller to purchase.</h2><div className="howGrid"><div><b>01</b><h3>Choose what you need</h3><p>Browse categories and specific product types.</p></div><div><b>02</b><h3>Compare promotions</h3><p>See individual offers from different retailers together.</p></div><div><b>03</b><h3>Buy from the original store</h3><p>Follow the link to the retailer or brand. PromoFinder does not process payments.</p></div></div></section>
   </section>
   <footer className="footer"><div className="wrap">PromoFinder · Independent promotion discovery. Always confirm the final price, stock and promotion dates with the seller.</div></footer>
