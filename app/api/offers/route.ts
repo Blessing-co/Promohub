@@ -20,8 +20,20 @@ export async function GET(request: NextRequest) {
   if (!Object.hasOwn(CATEGORIES, subcategory)) return NextResponse.json({ error: "Unsupported product category" }, { status: 400 });
   if (country !== "Ghana") return NextResponse.json({ error: "Only Ghana is available for now" }, { status: 400 });
   try {
-    return NextResponse.json(await cached(subcategory, country));
-  } catch {
-    return NextResponse.json({ error: "Could not reach any store. Please try again." }, { status: 502 });
+    const data = await cached(subcategory, country);
+    const response = NextResponse.json(data);
+    // Let Vercel's shared edge cache serve a recent snapshot while it refreshes.
+    // This reduces repeat retailer traffic and makes category changes faster for visitors.
+    response.headers.set("Cache-Control", "public, s-maxage=900, stale-while-revalidate=3600");
+    return response;
+  } catch (error) {
+    console.error("[offers] Category collection failed:", error instanceof Error ? error.message : "unknown error");
+    const response = NextResponse.json(
+      { error: "Could not reach any store. Please try again." },
+      { status: 502 }
+    );
+    response.headers.set("Cache-Control", "no-store");
+    response.headers.set("Retry-After", "30");
+    return response;
   }
 }
