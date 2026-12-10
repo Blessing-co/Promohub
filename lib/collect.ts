@@ -81,7 +81,7 @@ async function get(url: string | URL, why: Set<string>): Promise<string | null> 
 }
 
 function categoryPath(subcategory: string): string {
-  if (/fridge|freezer|cooker|kitchenware|microwave|blender|kettle|washing|air conditioner/i.test(subcategory)) return "/home-appliances";
+  if (/fridge|freezer|cooker|kitchenware|microwave|blender|kettle|washing|air conditioner/i.test(subcategory)) return "/kitchen-appliances";
   if (/phone|smartphone|feature phone|phone accessories/i.test(subcategory)) return "/mobile-phones";
   if (/tablet/i.test(subcategory)) return "/tablets";
   if (/television|monitor|computer|laptop/i.test(subcategory)) return "/electronics";
@@ -101,10 +101,15 @@ async function collectSource(source: Source, subcategory: string, checkedAt: str
   if (source.name === "Jumia Ghana") {
     pages.push(new URL("/flash-sales/", source.url), new URL("/mlp-mega-discount-deals/", source.url));
     pages.push(new URL("/mlp-official-stores/", source.url));
+    for (const page of [2, 3]) {
+      const flash = new URL("/flash-sales/", source.url); flash.searchParams.set("page", String(page)); pages.push(flash);
+      const official = new URL("/mlp-official-stores/", source.url); official.searchParams.set("page", String(page)); pages.push(official);
+    }
     if (/fridge|freezer|cooker|kitchenware|microwave|blender|kettle|washing|air conditioner/i.test(subcategory)) {
       pages.push(new URL("/mlp-home-appliances/", source.url));
     }
   }
+  if (source.name === "Jiji Ghana") { const next = new URL(pages[1]); next.searchParams.set("page", "2"); pages.push(next); }
   const htmlPages = await Promise.all(pages.map(url => get(url, why)));
   const offers = uniqueByUrl(htmlPages.flatMap(html => html ? parsePage(html, source, subcategory, checkedAt) : []));
   const reached = htmlPages.some(html => html !== null);
