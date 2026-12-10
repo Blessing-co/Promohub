@@ -1,7 +1,6 @@
 import { SOURCES } from "./sources";
 import { collectRetailerFeed } from "./retailer-feeds";
 import { uniqueByUrl } from "./parse";
-import { readBoundedText } from "./http";
 import type { Offer, SourceResult } from "./types";
 
 export { readBoundedText } from "./http";
