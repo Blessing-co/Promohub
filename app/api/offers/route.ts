@@ -6,7 +6,7 @@ import { collectCategory } from "@/lib/collect";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-// One collection per category every 30 minutes, shared by all visitors.
+// One collection snapshot per category every 15 minutes, shared by all visitors.
 // If every store failed, throw so that the empty result is not cached.
 const cached = unstable_cache(async (subcategory: string, country: string) => {
   const data = await collectCategory(subcategory, country);
