@@ -178,7 +178,6 @@ $$;
 
 -- No direct table access: public reads and protected writes go through the RPCs.
 revoke all on table public.pf_snapshots from anon, authenticated;
-revoke all on table public.pf_store_settings from anon, authenticated;
 
 revoke all on function public.pf_read_snapshot(text) from public;
 revoke all on function public.pf_claim_refresh(text, text) from public;
