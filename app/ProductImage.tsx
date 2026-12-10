@@ -12,6 +12,6 @@ export default function ProductImage({ src, alt }: { src: string; alt: string })
       <path d="M3 7v10l9 4 9-4V7M12 11v10" />
     </svg>;
   }
-  return <img src={src} alt={alt} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+  return <img src={src} alt={alt} loading="lazy" decoding="async"
     onError={() => setFailed(true)} />;
 }
