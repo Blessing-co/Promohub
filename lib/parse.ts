@@ -89,8 +89,9 @@ function productNodes(value: any): any[] {
 
 function imageFrom(node: any, base: string): string {
   const candidates: unknown[] = [
-    node?.image?.url, node?.image, node?.thumbnail, node?.thumbnailUrl,
-    node?.images?.[0]?.url, node?.images?.[0]?.src, node?.images?.[0]
+    node?.image?.url, ...(Array.isArray(node?.image) ? node.image : []), node?.image,
+    node?.thumbnail, node?.thumbnailUrl, node?.images?.[0]?.url,
+    node?.images?.[0]?.src, node?.images?.[0]
   ];
   for (const candidate of candidates) {
     const value = typeof candidate === "string" ? candidate : "";
