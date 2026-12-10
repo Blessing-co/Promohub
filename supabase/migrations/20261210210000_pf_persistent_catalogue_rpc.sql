@@ -85,9 +85,9 @@ begin
   end if;
 
   insert into public.pf_snapshots (subcategory)
-  select distinct category_name
-  from unnest(p_categories) as category_name
-  where category_name = any (array[
+  select distinct categories.category_name
+  from unnest(p_categories) as categories(category_name)
+  where categories.category_name = any (array[
     'Fridges','Freezers','Televisions','Washing machines','Air conditioners','Cookers',
     'Smartphones','Feature phones','Tablets','Phone accessories','Computer accessories',
     'Laptops','Desktops','Monitors','Men''s clothing','Women''s clothing','Shoes','Bags',
@@ -150,10 +150,12 @@ begin
   end if;
 
   if jsonb_typeof(coalesce(p_offers, '[]'::jsonb)) <> 'array'
-     or jsonb_array_length(coalesce(p_offers, '[]'::jsonb)) > 250
-     or jsonb_typeof(coalesce(p_sources, '[]'::jsonb)) <> 'array'
-     or jsonb_array_length(coalesce(p_sources, '[]'::jsonb)) > 40 then
+     or jsonb_typeof(coalesce(p_sources, '[]'::jsonb)) <> 'array' then
     raise exception 'invalid snapshot payload';
+  end if;
+  if jsonb_array_length(coalesce(p_offers, '[]'::jsonb)) > 250
+     or jsonb_array_length(coalesce(p_sources, '[]'::jsonb)) > 40 then
+    raise exception 'snapshot payload exceeds limits';
   end if;
 
   insert into public.pf_snapshots (subcategory, offers, sources, checked_at, locked_until)
