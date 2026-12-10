@@ -15,7 +15,7 @@ PromoFinder discovers public promotions and reduced prices across Ghanaian marke
 - `lib/parse.ts`: parses structured product data, prices, discount evidence, normal image URLs and common lazy-loaded image attributes.
 - `lib/catalogue.ts`: groups likely identical products while retaining each merchant's offer.
 - `app/api/offers/route.ts`: serves persistent Supabase snapshots immediately and starts a protected background refresh when a snapshot is missing or older than 15 minutes.
-- `app/api/refresh/route.ts`: authenticated background refresh endpoint. Supabase Cron selects the stalest category and invokes it every five minutes.
+- `app/api/refresh/route.ts`: authenticated background refresh endpoint. Supabase Cron selects the stalest category and invokes it every ten minutes.
 - `supabase/migrations/20261210210000_pf_persistent_catalogue_rpc.sql`: read/claim/write RPCs; table access remains private and writes require a secret held in Supabase Vault and Vercel environment variables.
 - `app/page.tsx`: remembers category results in the current browser session and refreshes them in the background.
 - `app/ProductImage.tsx`: lazy image rendering with a visible fallback when a retailer image is missing or broken.
