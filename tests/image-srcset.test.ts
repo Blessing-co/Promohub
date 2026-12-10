@@ -11,7 +11,7 @@ test("extracts the image URL from the largest srcset candidate without its width
         <del>GH₵ 1,500</del>
         <img
           src="https://cdn.example.com/lg-fridge-small.jpg"
-          srcset="https://cdn.example.com/lg-fridge-small.jpg 300w, https://cdn.example.com/lg-fridge-large.jpg 800w"
+          srcset="https://cdn.example.com/lg-fridge-large.jpg 800w, https://cdn.example.com/lg-fridge-small.jpg 300w"
           alt="LG fridge"
         />
       </article>
