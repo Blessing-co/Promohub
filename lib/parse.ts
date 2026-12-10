@@ -2,7 +2,7 @@ import * as cheerio from "cheerio";
 import { matchesCategory } from "./categories";
 import type { Offer } from "./types";
 
-export type Source = { name: string; url: string; country: string };
+export type Source = { name: string; url: string; country: string; adapter?: "woocommerce" | "shopify"; enabled?: boolean; currency?: string; collections?: Record<string, string[]>; defaultCollections?: string[]; maxPages?: number };
 type Price = { value: number; currency: string };
 
 export const clean = (v: unknown) => typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";

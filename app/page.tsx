@@ -5,7 +5,7 @@ import type { Product } from "@/lib/catalogue";
 import type { Offer, SourceResult } from "@/lib/types";
 import ProductImage from "./ProductImage";
 
-type Data = { offers: Offer[]; sources: SourceResult[]; checkedAt: string };
+type Data = { offers: Offer[]; sources: SourceResult[]; checkedAt: string | null; refreshing?: boolean };
 type Saved = { key: string; name: string; price: number; currency: string; merchant: string; url: string };
 const categories = [
  {name:"Appliances",subs:["Fridges","Freezers","Televisions","Washing machines","Air conditioners","Cookers"]},
@@ -61,6 +61,12 @@ export default function Home(){
   if(!ready) return;
   try { localStorage.setItem("pf-saved",JSON.stringify(saved)); } catch {}
  },[saved,ready]);
+
+ useEffect(()=>{
+  if(!data?.refreshing) return;
+  const timer=setTimeout(()=>setAttempt(n=>n+1),8000);
+  return ()=>clearTimeout(timer);
+ },[data?.refreshing,subcategory]);
 
  useEffect(()=>{
   const controller=new AbortController();
@@ -120,7 +126,7 @@ export default function Home(){
     <select aria-label="Store" value={store} onChange={e=>setStore(e.target.value)}><option value="">All stores</option>{stores.map(s=><option key={s}>{s}</option>)}</select>
     <select aria-label="Sort" value={sort} onChange={e=>setSort(e.target.value)}><option value="price">Lowest price</option><option value="high">Highest price</option><option value="discount">Biggest discount</option></select>
    </div>
-   {data&&<p className="sourceSummary"><span className="live"/>{refreshing?"Refreshing offers in the background · ":"Updated "}{ago(data.checkedAt)} · {new Date(data.checkedAt).toLocaleString()}</p>}
+   {data?.checkedAt&&<p className="sourceSummary"><span className="live"/>{data.refreshing||refreshing?"Refreshing catalogue in the background · ":"Updated "}{ago(data.checkedAt)} · {new Date(data.checkedAt).toLocaleString()}</p>}
 
    {drops.length>0&&<section className="drops"><h3>Biggest discounts in {subcategory.toLowerCase()}</h3><div className="dropGrid">{drops.map(({p,o})=><a className="drop" key={p.key} href={o.url} target="_blank" rel="noreferrer"><span className="discount">{o.discount}% off</span><b>{p.name}</b><span className="dropPrice">{money(o.newPrice,o.currency)}{o.oldPrice&&<del>{money(o.oldPrice,o.currency)}</del>}</span><small>{o.merchant} ↗</small></a>)}</div></section>}
 
@@ -135,7 +141,7 @@ export default function Home(){
     </tbody></table></div></div>}
 
    {loading?<><p className="muted" role="status">Checking public retailer pages…</p><div className="productGrid" aria-busy="true">{[0,1,2].map(i=><div className="product skeleton" key={i} aria-hidden="true"><div className="skelVisual"/><div className="skelLine"/><div className="skelLine short"/></div>)}</div></>
-   :shown.length===0?<div className="empty"><h3>{failed?"Could not load promotions":"No matching promotions"}</h3><p>{failed?"Please try again.":"We only show offers actually collected from retailer pages."}</p>{failed?<button className="chip primary" onClick={()=>setAttempt(n=>n+1)}>Try again</button>:(brand||store||query)&&<button className="chip primary" onClick={()=>{setBrand("");setStore("");setQuery("");}}>Clear filters</button>}</div>
+   :shown.length===0?<div className="empty"><h3>{failed?"Could not load promotions":data?.refreshing?"Preparing the catalogue":"No matching promotions"}</h3><p>{failed?"Please try again.":data?.refreshing?"The first snapshot is being collected. This page will check again automatically.":"We only show offers actually collected from retailer pages."}</p>{failed?<button className="chip primary" onClick={()=>setAttempt(n=>n+1)}>Try again</button>:(brand||store||query)&&<button className="chip primary" onClick={()=>{setBrand("");setStore("");setQuery("");}}>Clear filters</button>}</div>
    :<div className="productGrid">{shown.map(p=>{
      const versions=catalogue.filter(v=>v.key!==p.key&&p.brand!=="Unspecified"&&v.brand===p.brand);
      const isOpen=open===p.key;
@@ -161,7 +167,7 @@ export default function Home(){
       </div>
      </article>;})}</div>}
 
-   {data&&<section className="sourceList"><h3>Retailer collection status</h3>{data.sources.map(s=><div className="sourceRow" key={s.source}><span>{s.source}</span><span>{s.status==="collected"?"Collected "+s.count+" offers":s.status==="blocked_or_unavailable"?"Blocked or unavailable"+(s.note?" ("+s.note+")":""):"Reached the store, no matching promotions"}</span></div>)}</section>}
+   {data&&<section className="sourceList"><h3>Retailer collection status</h3>{data.sources.map(s=><div className="sourceRow" key={s.source}><span>{s.source}</span><span>{s.status==="collected"?"Collected "+s.count+" offers":s.status==="blocked_or_unavailable"?"Blocked or unavailable"+(s.note?" ("+s.note+")":""):s.status==="not_integrated"?"Integration pending":s.status==="not_configured_for_category"?"No category feed configured":"No matching promotions found"}</span></div>)}</section>}
   <section className="how" id="how"><div className="eyebrow">Simple and transparent</div><h2>One place to discover. The seller to purchase.</h2><div className="howGrid"><div><b>01</b><h3>Choose what you need</h3><p>Browse categories and specific product types.</p></div><div><b>02</b><h3>Compare promotions</h3><p>See individual offers from different retailers together.</p></div><div><b>03</b><h3>Buy from the original store</h3><p>Follow the link to the retailer or brand. PromoFinder does not process payments.</p></div></div></section>
   </section>
   <footer className="footer"><div className="wrap">PromoFinder · Independent promotion discovery. Always confirm the final price, stock and promotion dates with the seller.</div></footer>

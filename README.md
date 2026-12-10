@@ -11,10 +11,12 @@ PromoFinder discovers public promotions and reduced prices across Ghanaian marke
 
 ## Collection design
 
-- `lib/collect.ts`: bounded public-page collection across Ghanaian marketplaces, electronics specialists, department stores, fashion, footwear and grocery sites.
+- `lib/collect.ts` and `lib/retailer-feeds.ts`: source-specific public catalogue adapters. Verified integrations use WooCommerce Store API or Shopify collection JSON feeds; unsupported stores are marked pending instead of being probed with guessed endpoints.
 - `lib/parse.ts`: parses structured product data, prices, discount evidence, normal image URLs and common lazy-loaded image attributes.
 - `lib/catalogue.ts`: groups likely identical products while retaining each merchant's offer.
-- `app/api/offers/route.ts`: shared server-side cache; successful category snapshots are cached for 15 minutes.
+- `app/api/offers/route.ts`: serves persistent Supabase snapshots immediately and starts a protected background refresh when a snapshot is missing or older than 15 minutes.
+- `app/api/refresh/route.ts`: authenticated background refresh endpoint. Supabase Cron selects the stalest category and invokes it every ten minutes.
+- `supabase/migrations/20261210210000_pf_persistent_catalogue_rpc.sql`: read/claim/write RPCs; table access remains private and writes require a secret held in Supabase Vault and Vercel environment variables.
 - `app/page.tsx`: remembers category results in the current browser session and refreshes them in the background.
 - `app/ProductImage.tsx`: lazy image rendering with a visible fallback when a retailer image is missing or broken.
 
@@ -35,8 +37,8 @@ A configured source is not a guarantee that its website exposes crawlable produc
 
 ## Important limitations
 
-- This version collects on demand when a category cache is cold. The first visitor to a never-cached category can still wait for collection to finish; browser cache only helps on repeat visits in the same session.
-- It does not yet have a persistent product database, historical price verification, cross-session browser cache, or a scheduled Firecrawl/Apify ingestion pipeline.
+- The persistent snapshot layer and scheduled refresh are being wired to the existing dedicated PromoHub Supabase project. Until that deployment is complete, the current API cache remains the live serving path.
+- Verified retailer coverage is currently Baahe, Electromart, CompuGhana, Telefonika and limited Shopbeta categories. Other configured stores remain marked as pending integrations; their presence in the list is not represented as working coverage.
 - Jiji and Tonaton are classified marketplaces, not verified retail catalogues. Their listings should be treated as seller listings, not automatically as genuine store-wide promotions.
 - A crossed-out price or seller-entered previous price is not independent proof of a genuine discount. Customers should confirm price, stock and promotion dates with the seller.
 - Check each retailer's terms and access rules before collecting from it.
