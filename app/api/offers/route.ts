@@ -12,7 +12,7 @@ const cached = unstable_cache(async (subcategory: string, country: string) => {
   const data = await collectCategory(subcategory, country);
   if (data.sources.every(s => s.status === "blocked_or_unavailable")) throw new Error("All stores unavailable");
   return data;
-}, ["offers-v3"], { revalidate: 1800 });
+}, ["offers-v4"], { revalidate: 1800 });
 
 export async function GET(request: NextRequest) {
   const subcategory = request.nextUrl.searchParams.get("subcategory") || "Fridges";
