@@ -27,7 +27,7 @@ export const SOURCES: Source[] = [
   },
   {
     name: "Telefonika", url: "https://telefonika.com/", country: "Ghana",
-    adapter: "shopify", enabled: true, currency: "GHS", maxPages: 8,
+    adapter: "shopify", enabled: true, currency: "GHS", maxPages: 4,
     defaultCollections: ["special-discounts"]
   },
   {
