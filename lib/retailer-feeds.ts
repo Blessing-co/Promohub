@@ -2,6 +2,7 @@ import { CATEGORIES } from "./categories";
 import { brandFrom, clean, uniqueByUrl, type Source } from "./parse";
 import { matchesCategory } from "./categories";
 import type { Offer } from "./types";
+import { readBoundedText } from "./http";
 
 type FeedSource = Source & {
   adapter?: "woocommerce" | "shopify";
@@ -28,36 +29,7 @@ async function boundedJson(url: URL): Promise<unknown> {
   if (!(response.headers.get("content-type") || "").toLowerCase().includes("json")) {
     throw new Error("Retailer did not return JSON");
   }
-  const declared = Number(response.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_BYTES) {
-    await response.body?.cancel().catch(() => {});
-    throw new Error("Retailer response exceeds size limit");
-  }
-  if (!response.body) return null;
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > MAX_BYTES) {
-        await reader.cancel().catch(() => {});
-        throw new Error("Retailer response exceeds size limit");
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return JSON.parse(new TextDecoder().decode(bytes));
+  return JSON.parse(await readBoundedText(response, MAX_BYTES));
 }
 
 function positiveNumber(value: unknown): number | null {
@@ -221,7 +193,7 @@ async function collectShopify(
     for (let page = 1; page <= pages; page++) {
       const url = new URL("/collections/" + encodeURIComponent(handle) + "/products.json", source.url);
       url.search = new URLSearchParams({
-        limit: "250",
+        limit: "50",
         page: String(page),
         fields: "id,title,handle,vendor,tags,product_type,variants,images,published_at"
       }).toString();
