@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { CATEGORIES } from "@/lib/categories";
+import { readBoundedJson, RequestBodyTooLargeError } from "@/lib/request";
 import { refreshAndStoreCatalogue, supabaseRpc } from "@/lib/supabase-rest";
 
 export const runtime = "nodejs";
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json().catch(() => ({})) as { subcategory?: string };
+    const body = await readBoundedJson<{ subcategory?: string }>(request);
     const secret = process.env.PROMOHUB_REFRESH_SECRET!;
     let subcategory = body.subcategory;
 
@@ -54,6 +55,12 @@ export async function POST(request: NextRequest) {
       sources: data.sources
     });
   } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      return NextResponse.json({ error: "Request body is too large" }, { status: 413 });
+    }
+    if (error instanceof SyntaxError || error instanceof TypeError) {
+      return NextResponse.json({ error: "Invalid JSON request body" }, { status: 400 });
+    }
     console.error("[refresh] Catalogue refresh failed:", error);
     return NextResponse.json({ error: "Catalogue refresh failed" }, { status: 502 });
   }
