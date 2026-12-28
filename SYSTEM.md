@@ -1,6 +1,6 @@
 # SYSTEM — PromoFinder / PromoHub
 
-Read the shared engineering standards in Oboafo's `ARCHITECTURE.md`, `UI_UX.md` and `SECURITY.md` when available. Apply the following project-specific constraints.
+Read this repository's root `AGENTS.md`, `ARCHITECTURE.md`, `UI_UX.md`, `SECURITY.md` and this `SYSTEM.md` before editing. Apply the following project-specific constraints.
 
 - Purpose: Ghana promotion discovery and price comparison; users buy from original merchants. Do not process payments.
 - Stack: Next.js 15, React 19, TypeScript, Supabase snapshots/RPC, Vercel.
