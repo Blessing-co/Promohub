@@ -61,7 +61,7 @@ Protect account sessions, user profiles, uploaded documents, browser contexts, a
 - Log security-relevant events: authentication changes, authorization denials, role changes, file access, admin actions, provider failures and sensitive workflow transitions.
 - Never log secrets, full session tokens, passwords, OTPs, payment data or unnecessary personal data.
 - Use structured logs, alerting, retention limits and restricted access.
-- Sentry may be used for error/performance monitoring, but it is not a substitute for secure design or penetration testing. Configure PII scrubbing, avoid sending request bodies/secrets, restrict project access and set retention appropriately.
+- Sentry may be used for error/performance monitoring, but it is not a security scanner or substitute for secure design and penetration testing. Scrub sensitive data in the SDK before transmission using `beforeSend` and the platform's breadcrumb/span hooks where available; also keep server-side scrubbing enabled. Do not send request bodies, auth headers, session cookies, CV contents or unnecessary user identifiers. Restrict project access and set retention appropriately. Server-side redaction cannot prevent data from leaving the application in the first place.
 - Maintain an incident process: contain, preserve evidence, rotate affected secrets, assess exposure, notify as legally required, patch and document lessons.
 
 ### Data resilience
@@ -78,18 +78,18 @@ Protect account sessions, user profiles, uploaded documents, browser contexts, a
 - Build from lockfiles; review dependency changes and provenance.
 - Test authorization boundaries and failure paths, not only happy paths.
 
-## Oboafo-specific threat checklist
-- [ ] SSRF blocked for submitted form URLs, redirects, DNS rebinding and private IP ranges.
-- [ ] Supabase RLS and Storage policies prevent cross-user access.
-- [ ] Browser contexts are isolated by user/job.
-- [ ] Prompt injection in target pages and CVs cannot override tool policy.
-- [ ] Sensitive identity, payment and authentication fields are excluded.
-- [ ] CAPTCHA/MFA/login walls are not bypassed.
-- [ ] Job queue and checkpoints are tenant-scoped and idempotent.
-- [ ] Duplicate/uncertain submissions are verified before retry.
-- [ ] Screenshots and AI prompts do not leak unrelated user data.
-- [ ] Per-user rate limits, provider budgets and audit records exist.
-- [ ] Account deletion, data deletion, backups and restore are tested.
+## Project-specific threat checklist
+
+Every repository must add its own threat checklist to `SYSTEM.md`. At minimum, identify:
+- Assets and sensitive data.
+- Trust boundaries and external integrations.
+- Authentication, authorization and tenant isolation.
+- Input surfaces, file uploads and user-controlled URLs.
+- AI/agent tools and untrusted retrieved content, if applicable.
+- Abuse, rate limits, resource exhaustion and cost exposure.
+- Backup, retention, deletion and incident recovery.
+
+For Oboafo, include SSRF through submitted form URLs, cross-user browser/session isolation, prompt injection from target pages/CVs, duplicate submissions and browser-provider quotas. For financial apps, include transaction integrity, ledger immutability and role permissions. For desktop utilities, include local file handling and untrusted QR/URL content.
 
 ## Verification checklist for every project
 - [ ] Threat model and data-flow diagram reviewed.
@@ -112,3 +112,9 @@ Protect account sessions, user profiles, uploaded documents, browser contexts, a
 
 ## Vulnerability reporting
 Please do not publish exploitable vulnerabilities in public issues. Use GitHub's private **Report a vulnerability** flow on the repository Security tab. Include impact, affected paths/versions, reproducible steps and suggested mitigation. Do not include real user records, credentials, private documents or live secrets.
+
+
+## Sentry implementation references
+- SDK-side filtering/scrubbing: https://docs.sentry.io/platforms/python/data-management/sensitive-data/
+- Server-side data scrubbing: https://docs.sentry.io/security-legal-pii/scrubbing/server-side-scrubbing/
+- Advanced scrubbing: https://docs.sentry.io/security-legal-pii/scrubbing/advanced-datascrubbing/
